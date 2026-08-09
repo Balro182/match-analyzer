@@ -95,6 +95,15 @@ def _btts_signal(weighted: dict[str, float]) -> str:
     return "TAK" if weighted["B1"] > 60 and weighted["B2"] > 60 else "NIE"
 
 
+def _total_signal(weighted: dict[str, float]) -> str:
+    """Require a meaningful 55% edge before labeling the secondary-source total."""
+    if weighted["O2.5"] >= 55:
+        return "Over 2.5"
+    if weighted["U2.5"] >= 55:
+        return "Under 2.5"
+    return "NEUTRAL"
+
+
 def _mirror_score(score: str) -> str:
     home, away = score.split(":", 1)
     return f"{away}:{home}"
@@ -198,7 +207,7 @@ def analyze_secondary_source(rows: dict[str, dict[str, float]]) -> SecondarySour
     }
 
     outcome_key = max(("1", "X", "2"), key=lambda metric: weighted[metric])
-    total = "Over 2.5" if weighted["O2.5"] >= weighted["U2.5"] else "Under 2.5"
+    total = _total_signal(weighted)
     balanced = abs(weighted["1"] - weighted["2"]) <= 5 and weighted["X"] >= 25 and abs(weighted["B1"] - weighted["B2"]) <= 5
     if balanced:
         profile = "BALANCED"
