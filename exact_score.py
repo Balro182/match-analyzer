@@ -98,6 +98,14 @@ def _retain_flat_ht_distribution(stats, targets: dict[str, float]) -> bool:
     return len(ordered) >= 3 and ordered[0] - ordered[2] <= 0.05 + 1e-12 and targets["2"] >= 0.20 - 1e-12 and targets["3+"] >= 0.10 - 1e-12 and over_15 >= 0.35 - 1e-12
 
 
+def _retain_close_zero_ht_alternative(stats, targets: dict[str, float]) -> bool:
+    if _dominant_total_bucket(stats) != "1":
+        return False
+    zero_share = targets["0"]
+    one_share = targets["1"]
+    return zero_share >= 0.25 - 1e-12 and one_share - zero_share <= 0.15 + 1e-12
+
+
 def _selected_ht_buckets(stats) -> tuple[str, ...]:
     targets = _target_total_buckets(stats)
     dominant_bucket = _dominant_total_bucket(stats)
@@ -111,6 +119,8 @@ def _selected_ht_buckets(stats) -> tuple[str, ...]:
         return selected or (dominant_bucket,)
     if _retain_flat_ht_distribution(stats, targets):
         return tuple(bucket for bucket in ("0", "1", "2", "3+") if targets[bucket] >= dominant_share - 0.15 - 1e-12)
+    if _retain_close_zero_ht_alternative(stats, targets):
+        return ("0", "1")
     return (dominant_bucket,)
 
 
@@ -159,7 +169,7 @@ def ht_profile_diagnostics(stats) -> dict[str, object]:
     selected_bucket = _dominant_total_bucket(stats)
     selected_buckets = _selected_ht_buckets(stats)
     targets = _target_total_buckets(stats)
-    return {"total_goals": totals, "btts": {"yes": btts_yes, "no": round(100.0 - btts_yes, 1)}, "outcome": outcomes, "selection": {"goal_bucket": selected_bucket, "goal_buckets": list(selected_buckets), "bucket_share": totals[selected_bucket], "dominant_observed_outcome": _dominant_observed_ht_outcome(stats), "retained_high_goal_alternatives": _retain_high_goal_ht_alternatives(stats, targets), "retained_outcome_conflict_alternatives": _retain_ht_outcome_conflict_alternatives(stats, targets), "retained_flat_distribution_alternatives": _retain_flat_ht_distribution(stats, targets), "hard_total_margin": 15.0, "model_share_scope": "conditional_within_selected_goal_buckets"}}
+    return {"total_goals": totals, "btts": {"yes": btts_yes, "no": round(100.0 - btts_yes, 1)}, "outcome": outcomes, "selection": {"goal_bucket": selected_bucket, "goal_buckets": list(selected_buckets), "bucket_share": totals[selected_bucket], "dominant_observed_outcome": _dominant_observed_ht_outcome(stats), "retained_high_goal_alternatives": _retain_high_goal_ht_alternatives(stats, targets), "retained_outcome_conflict_alternatives": _retain_ht_outcome_conflict_alternatives(stats, targets), "retained_flat_distribution_alternatives": _retain_flat_ht_distribution(stats, targets), "retained_close_zero_alternative": _retain_close_zero_ht_alternative(stats, targets), "close_zero_min_share": 25.0, "close_zero_max_gap": 15.0, "hard_total_margin": 15.0, "model_share_scope": "conditional_within_selected_goal_buckets"}}
 
 
 def _ft_total_targets(stats) -> dict[int, float]:
