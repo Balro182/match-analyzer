@@ -24,6 +24,13 @@ Wszystkie mecze (dom vs wyjazd) 45 23 32 51 49 85 55
 Ostatnie 10 meczów (dom vs wyjazd) 55 15 30 55 45 90 60
 """
 
+SAMPLE_NEUTRAL_TOTAL = """1 x 2 +2.5 -2.5 B1 B2
+Wszystkie mecze 37 23 40 53 48 73 75
+Ostatnie 10 meczów 20 30 50 45 55 70 85
+Wszystkie mecze (dom vs wyjazd) 44 25 31 51 49 75 69
+Ostatnie 10 meczów (dom vs wyjazd) 40 30 30 55 45 85 75
+"""
+
 
 def test_parser_accepts_pasted_table_with_header() -> None:
     rows = parse_secondary_source(SAMPLE_HOME_OVER)
@@ -45,6 +52,16 @@ def test_weighted_values_use_frozen_10_15_30_45_weights() -> None:
     assert analysis.weighted["B2"] == pytest.approx(80.25)
     assert analysis.outcome == "1"
     assert analysis.total == "Over 2.5"
+
+
+def test_neutral_total_requires_neither_side_to_reach_55_percent() -> None:
+    analysis = analyze_secondary_source_text(SAMPLE_NEUTRAL_TOTAL)
+
+    assert analysis.weighted["O2.5"] == pytest.approx(52.10)
+    assert analysis.weighted["U2.5"] == pytest.approx(48.00)
+    assert analysis.total == "NEUTRAL"
+    assert analysis.profile.endswith("+ NEUTRAL")
+    assert analysis.candidates[0] == "1:1"
 
 
 def test_goal_band_uses_original_secondary_source_scale() -> None:

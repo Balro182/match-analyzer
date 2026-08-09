@@ -82,6 +82,7 @@ if raw.strip() and analysis is not None and analyzed_input == raw:
     b2.metric("B2 — klasa", analysis.goal_bands["B2"])
     st.caption("Skala B1/B2: ≤60 → 0; 61–76 → 1; 77–83 → 2; 84–94 → 3; 95–100 → 4+.")
     st.caption("BTTS: TAK, gdy ważone B1 > 60 i B2 > 60; w przeciwnym razie NIE.")
+    st.caption("Total: Over 2.5 od 55%; Under 2.5 od 55%; jeżeli żaden sygnał nie osiąga 55%, wynik to NEUTRAL.")
 
     st.subheader("Eksperymentalny ranking dokładnego wyniku")
     candidate_frame = pd.DataFrame(
