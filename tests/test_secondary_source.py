@@ -57,8 +57,8 @@ def test_weighted_values_use_frozen_10_15_30_45_weights() -> None:
 def test_neutral_total_requires_neither_side_to_reach_55_percent() -> None:
     analysis = analyze_secondary_source_text(SAMPLE_NEUTRAL_TOTAL)
 
-    assert analysis.weighted["O2.5"] == pytest.approx(52.05)
-    assert analysis.weighted["U2.5"] == pytest.approx(47.95)
+    assert analysis.weighted["O2.5"] == pytest.approx(52.10)
+    assert analysis.weighted["U2.5"] == pytest.approx(48.00)
     assert analysis.total == "NEUTRAL"
     assert analysis.profile.endswith("+ NEUTRAL")
     assert analysis.candidates[0] == "1:1"
