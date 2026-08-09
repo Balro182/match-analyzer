@@ -55,18 +55,17 @@ def _row_key(label: str) -> str | None:
 def parse_secondary_source(text: str) -> dict[str, dict[str, float]]:
     """Parse the four-row alternative source table pasted from the UI/source."""
     rows: dict[str, dict[str, float]] = {}
+    number_pattern = re.compile(r"(?<![\w.])[+-]?\d+(?:[.,]\d+)?")
     for raw_line in text.splitlines():
         line = raw_line.strip().strip("|")
         if not line:
             continue
-        numbers = re.findall(r"(?<![\w.])[+-]?\d+(?:[.,]\d+)?", line)
-        if len(numbers) < 7:
+        matches = list(number_pattern.finditer(line))
+        if len(matches) < 7:
             continue
-        values = [float(value.replace(",", ".")) for value in numbers[-7:]]
-        first_number = re.search(r"(?<![\w.])[+-]?\d+(?:[.,]\d+)?", line)
-        if first_number is None:
-            continue
-        label = line[: first_number.start()].strip(" \t|:-")
+        value_matches = matches[-7:]
+        values = [float(match.group(0).replace(",", ".")) for match in value_matches]
+        label = line[: value_matches[0].start()].strip(" \t|:-")
         key = _row_key(label)
         if key is None:
             continue
