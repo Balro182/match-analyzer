@@ -219,6 +219,20 @@ def _retain_adjacent_high_ft_total(targets: dict[int, float], dominant_total: in
     return (dominant_total,)
 
 
+def _retain_balanced_btts_draw_fallback(stats, dominant_total: int) -> bool:
+    if dominant_total != 3:
+        return False
+    btts = _impl._clamp(_impl._mean_metric(stats, "Both Teams to Score")) / 100.0
+    team_scored = _impl._metric(stats, "Team scored") or (0.0, 0.0)
+    clean = _impl._metric(stats, "Clean sheets") or (100.0, 100.0)
+    scored = _impl._metric(stats, "Goals scored per game") or (0.0, 0.0)
+    conceded = _impl._metric(stats, "Goals conceded per game") or (0.0, 0.0)
+    home, draw, away = _impl._ft_outcomes(stats)
+    expected_home = (scored[0] + conceded[1]) / 2.0
+    expected_away = (scored[1] + conceded[0]) / 2.0
+    return (btts >= 0.65 - 1e-12 and min(team_scored) >= 70.0 - 1e-12 and max(clean) <= 25.0 + 1e-12 and min(expected_home, expected_away) >= 1.0 - 1e-12 and abs(home - away) <= 15.0 + 1e-12 and draw >= 15.0 - 1e-12)
+
+
 def _selected_ft_totals(stats) -> tuple[int, ...]:
     targets = _ft_total_targets(stats)
     dominant_total = _dominant_ft_total(stats)
@@ -384,7 +398,10 @@ def rank_exact_scores_ft(stats, limit: int = 3):
     targets = _ft_total_targets(stats)
     selected_totals = _selected_ft_totals(stats)
     base_matrix = _ft_base_matrix(stats, selected_totals)
+    balanced_btts_draw_fallback = _retain_balanced_btts_draw_fallback(stats, _dominant_ft_total(stats))
     candidates = {score: probability for score, probability in base_matrix.items() if _ft_total_class(score) in selected_totals}
+    if balanced_btts_draw_fallback and "1:1" in base_matrix:
+        candidates["1:1"] = base_matrix["1:1"]
     path_support = {score: _ft_path_support(score, stats) for score in candidates}
     compatible = {score: value for score, value in candidates.items() if path_support[score] > 1e-12}
     if compatible:
@@ -397,6 +414,8 @@ def rank_exact_scores_ft(stats, limit: int = 3):
     for score, raw_probability in candidates.items():
         score_total_class = _ft_total_class(score)
         total_fit = targets[score_total_class] / max_total_target
+        if balanced_btts_draw_fallback and score == "1:1":
+            total_fit = max(total_fit, 0.65)
         path_fit = path_support[score] / max_path
         market_fit = _ft_market_alignment(score, stats)
         rank_value = raw_probability * (0.35 + 0.65 * total_fit) * (0.30 + 0.70 * path_fit) * (0.45 + 0.55 * market_fit)
@@ -415,8 +434,9 @@ def ft_profile_diagnostics(stats) -> dict[str, object]:
     retained_zero = 0 in selected_totals and dominant_total != 0
     retained_high_tail = _retain_high_ft_tail(stats, targets, dominant_total)
     retained_adjacent_high = len(_retain_adjacent_high_ft_total(targets, dominant_total)) > 1
+    retained_balanced_btts_draw = _retain_balanced_btts_draw_fallback(stats, dominant_total)
     retained_close = len(selected_totals) > 1 and not retained_zero and not retained_high_tail and not retained_adjacent_high
-    return {"total_goals": {str(key): round(value * 100.0, 1) for key, value in targets.items()}, "selection": {"goal_total": dominant_total, "goal_totals": list(selected_totals), "total_share": round(targets[dominant_total] * 100.0, 1), "high_tail_share": round((targets[4] + targets[5]) * 100.0, 1), "hard_total_margin": 15.0, "retained_close_total_alternatives": retained_close, "retained_adjacent_high_total_alternative": retained_adjacent_high, "retained_high_tail_alternatives": retained_high_tail, "strong_high_tail_decay": _strong_high_tail_profile(stats), "balanced_high_draw_bonus": _balanced_high_draw_profile(stats), "high_draw_directional_margin": round(_high_draw_directional_margin(stats), 1), "high_draw_team_twice_edge": round(_high_draw_team_twice_edge(stats), 1), "directional_high_draw_guard": _directional_high_draw_guard(stats), "directional_high_score_boost": 1.40 if _directional_high_draw_guard(stats) else 1.0, "extended_ft_score_grid": retained_high_tail, "ht_goal_bucket": ht_bucket, "ht_goal_buckets": list(ht_buckets), "requires_valid_ht_ft_progression": True, "retained_zero_goal_alternative": retained_zero, "market_alignment": ["outcome", "BTTS", "team goals", "team scored twice"], "team_scored_twice_default_weight": 7.5, "team_scored_twice_strong_edge_weight": 15.0, "team_scored_twice_strong_edge_threshold": 20.0, "team_scored_twice_active_weight": round(_team_twice_market_weight(stats) * 100.0, 1), "model_share_scope": "renormalized_within_displayed_ft_top_scores"}}
+    return {"total_goals": {str(key): round(value * 100.0, 1) for key, value in targets.items()}, "selection": {"goal_total": dominant_total, "goal_totals": list(selected_totals), "total_share": round(targets[dominant_total] * 100.0, 1), "high_tail_share": round((targets[4] + targets[5]) * 100.0, 1), "hard_total_margin": 15.0, "retained_close_total_alternatives": retained_close, "retained_adjacent_high_total_alternative": retained_adjacent_high, "retained_balanced_btts_draw_fallback": retained_balanced_btts_draw, "balanced_btts_draw_total_fit_floor": 65.0, "retained_high_tail_alternatives": retained_high_tail, "strong_high_tail_decay": _strong_high_tail_profile(stats), "balanced_high_draw_bonus": _balanced_high_draw_profile(stats), "high_draw_directional_margin": round(_high_draw_directional_margin(stats), 1), "high_draw_team_twice_edge": round(_high_draw_team_twice_edge(stats), 1), "directional_high_draw_guard": _directional_high_draw_guard(stats), "directional_high_score_boost": 1.40 if _directional_high_draw_guard(stats) else 1.0, "extended_ft_score_grid": retained_high_tail, "ht_goal_bucket": ht_bucket, "ht_goal_buckets": list(ht_buckets), "requires_valid_ht_ft_progression": True, "retained_zero_goal_alternative": retained_zero, "market_alignment": ["outcome", "BTTS", "team goals", "team scored twice"], "team_scored_twice_default_weight": 7.5, "team_scored_twice_strong_edge_weight": 15.0, "team_scored_twice_strong_edge_threshold": 20.0, "team_scored_twice_active_weight": round(_team_twice_market_weight(stats) * 100.0, 1), "model_share_scope": "renormalized_within_displayed_ft_top_scores"}}
 
 
 def exact_score_diagnostics(stats, limit: int = 3):
