@@ -17,6 +17,13 @@ Wszystkie mecze (dom vs wyjazd)\t39\t30\t31\t59\t41\t76\t78
 Ostatnie 10 meczów (dom vs wyjazd)\t25\t20\t55\t55\t45\t65\t95
 """
 
+SAMPLE_BTTS_NO = """1 x 2 +2.5 -2.5 B1 B2
+Wszystkie mecze 42 28 31 52 49 80 58
+Ostatnie 10 meczów 55 20 25 55 45 85 60
+Wszystkie mecze (dom vs wyjazd) 45 23 32 51 49 85 55
+Ostatnie 10 meczów (dom vs wyjazd) 55 15 30 55 45 90 60
+"""
+
 
 def test_parser_accepts_pasted_table_with_header() -> None:
     rows = parse_secondary_source(SAMPLE_HOME_OVER)
@@ -49,6 +56,19 @@ def test_goal_band_uses_original_secondary_source_scale() -> None:
     assert goal_band(84) == "3"
     assert goal_band(94) == "3"
     assert goal_band(95) == "4+"
+
+
+def test_btts_is_yes_when_both_weighted_team_signals_leave_zero_band() -> None:
+    analysis = analyze_secondary_source_text(SAMPLE_HOME_OVER)
+
+    assert analysis.btts == "TAK"
+
+
+def test_btts_is_no_when_one_weighted_team_signal_is_in_zero_band() -> None:
+    analysis = analyze_secondary_source_text(SAMPLE_BTTS_NO)
+
+    assert analysis.weighted["B2"] <= 60
+    assert analysis.btts == "NIE"
 
 
 def test_known_away_profile_keeps_1_2_as_main_candidate() -> None:

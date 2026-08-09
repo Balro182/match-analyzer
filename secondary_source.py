@@ -27,6 +27,7 @@ class SecondarySourceAnalysis:
     goal_bands: dict[str, str]
     outcome: str
     total: str
+    btts: str
     profile: str
     candidates: tuple[str, ...]
 
@@ -87,6 +88,11 @@ def goal_band(value: float) -> str:
     if value <= 94:
         return "3"
     return "4+"
+
+
+def _btts_signal(weighted: dict[str, float]) -> str:
+    """Independent BTTS signal based only on the secondary source B1/B2 bands."""
+    return "TAK" if weighted["B1"] > 60 and weighted["B2"] > 60 else "NIE"
 
 
 def _mirror_score(score: str) -> str:
@@ -208,6 +214,7 @@ def analyze_secondary_source(rows: dict[str, dict[str, float]]) -> SecondarySour
         goal_bands={"B1": goal_band(weighted["B1"]), "B2": goal_band(weighted["B2"])},
         outcome=outcome_key,
         total=total,
+        btts=_btts_signal(weighted),
         profile=profile,
         candidates=_candidate_scores(weighted),
     )
