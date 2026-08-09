@@ -1,0 +1,53 @@
+name: Apply close-zero HT rule
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: ${{ !contains(github.event.head_commit.message, '[close-zero-ht-patched]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply guarded patch
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          path = Path('exact_score.py')
+          text = path.read_text()
+          anchor = '''def _retain_flat_ht_distribution(stats, targets: dict[str, float]) -> bool:\n    ordered = sorted(targets.values(), reverse=True)\n    over_15 = _impl._clamp(_impl._mean_metric(stats, "Over 1.5 goals at half-time")) / 100.0\n    return len(ordered) >= 3 and ordered[0] - ordered[2] <= 0.05 + 1e-12 and targets["2"] >= 0.20 - 1e-12 and targets["3+"] >= 0.10 - 1e-12 and over_15 >= 0.35 - 1e-12\n\n\n'''
+          addition = '''def _retain_close_zero_ht_alternative(stats, targets: dict[str, float]) -> bool:\n    if _dominant_total_bucket(stats) != "1":\n        return False\n    zero_share = targets["0"]\n    one_share = targets["1"]\n    return zero_share >= 0.25 - 1e-12 and one_share - zero_share <= 0.15 + 1e-12\n\n\n'''
+          if addition not in text:
+              if anchor not in text:
+                  raise SystemExit('flat HT anchor not found')
+              text = text.replace(anchor, anchor + addition)
+
+          old_selection = '''    if _retain_flat_ht_distribution(stats, targets):\n        return tuple(bucket for bucket in ("0", "1", "2", "3+") if targets[bucket] >= dominant_share - 0.15 - 1e-12)\n    return (dominant_bucket,)\n'''
+          new_selection = '''    if _retain_flat_ht_distribution(stats, targets):\n        return tuple(bucket for bucket in ("0", "1", "2", "3+") if targets[bucket] >= dominant_share - 0.15 - 1e-12)\n    if _retain_close_zero_ht_alternative(stats, targets):\n        return ("0", "1")\n    return (dominant_bucket,)\n'''
+          if new_selection not in text:
+              if old_selection not in text:
+                  raise SystemExit('HT selection anchor not found')
+              text = text.replace(old_selection, new_selection)
+
+          old_diag = '''"retained_flat_distribution_alternatives": _retain_flat_ht_distribution(stats, targets), "hard_total_margin": 15.0'''
+          new_diag = '''"retained_flat_distribution_alternatives": _retain_flat_ht_distribution(stats, targets), "retained_close_zero_alternative": _retain_close_zero_ht_alternative(stats, targets), "close_zero_min_share": 25.0, "close_zero_max_gap": 15.0, "hard_total_margin": 15.0'''
+          if new_diag not in text:
+              if old_diag not in text:
+                  raise SystemExit('HT diagnostics anchor not found')
+              text = text.replace(old_diag, new_diag)
+
+          path.write_text(text)
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add exact_score.py
+          git commit -m "Retain close zero-goal HT alternative [close-zero-ht-patched]"
+          git push origin main
