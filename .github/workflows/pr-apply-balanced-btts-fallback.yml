@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   patch:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.head.sha, 'never-match') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +41,8 @@ jobs:
           new = '''    retained_adjacent_high = len(_retain_adjacent_high_ft_total(targets, dominant_total)) > 1\n    retained_balanced_btts_draw = _retain_balanced_btts_draw_fallback(stats, dominant_total)\n    retained_close = len(selected_totals) > 1 and not retained_zero and not retained_high_tail and not retained_adjacent_high\n'''
           if old not in text: raise SystemExit('diag anchor not found')
           text = text.replace(old, new)
-          marker = '"retained_adjacent_high_total": retained_adjacent_high,'
-          repl = '"retained_adjacent_high_total": retained_adjacent_high, "retained_balanced_btts_draw_fallback": retained_balanced_btts_draw, "balanced_btts_draw_total_fit_floor": 65.0,'
+          marker = '"retained_adjacent_high_total_alternative": retained_adjacent_high,'
+          repl = '"retained_adjacent_high_total_alternative": retained_adjacent_high, "retained_balanced_btts_draw_fallback": retained_balanced_btts_draw, "balanced_btts_draw_total_fit_floor": 65.0,'
           if marker not in text: raise SystemExit('payload anchor not found')
           text = text.replace(marker, repl)
           path.write_text(text)
