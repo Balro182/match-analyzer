@@ -65,14 +65,15 @@ def test_ht_ranking_uses_only_dominant_one_goal_class():
     picks = rank_exact_scores_ht(STATS)
     profile = ht_profile_diagnostics(STATS)["selection"]
     assert profile["goal_bucket"] == "1"
-    assert profile["goal_buckets"] == ["1"]
+    assert profile["goal_buckets"] == ["0", "1"]
     assert profile["retained_high_goal_alternatives"] is False
-    assert [pick.score for pick in picks] == ["0:1", "1:0"]
+    assert profile["retained_close_zero_alternative"] is True
+    assert [pick.score for pick in picks] == ["0:0", "0:1", "1:0"]
     assert 99.9 <= sum(pick.model_share for pick in picks) <= 100.1
 
 
 def test_ht_ranking_preserves_home_direction_inside_selected_class():
-    assert [pick.score for pick in rank_exact_scores_ht(TURKU_MARIEHAMN, limit=5)] == ["1:0", "0:1"]
+    assert [pick.score for pick in rank_exact_scores_ht(TURKU_MARIEHAMN, limit=5)] == ["0:0", "1:0", "0:1"]
 
 
 def test_ht_ranking_retains_flat_high_goal_classes():
